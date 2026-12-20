@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// Draws your GitHub contribution graph as an animated SVG in which your logo
-// travels the grid and eats every day you contributed, then the grid refills.
+// Draws your GitHub contribution graph as an animated SVG in which every day
+// of the year flies out of the grid and assembles into your logo, holds there,
+// then flies back. Days you contributed stay green inside the logo; quiet days
+// take the logo's brand color, so the logo is always whole.
 //
 //   node scripts/contribution-logo.mjs <github-user> <out-dir>          (needs GITHUB_TOKEN)
 //   node scripts/contribution-logo.mjs <github-user> <out-dir> --demo   (random data, no token)
 //
 // Writes <out-dir>/contribution-logo.svg (light) and contribution-logo-dark.svg (dark).
+// The logo is traced from LOGO_FILE (default assets/logo.svg) into a pixel grid
+// sized so it uses about as many pixels as the year has days.
 // No dependencies: Node 18+.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -23,26 +27,28 @@ const CELL = 11;
 const GAP = 3;
 const STEP = CELL + GAP;
 const PAD = 14;
-const LOGO = 18; // logo size in px, a bit bigger than a cell so it "covers" what it eats
-const STEPS_PER_SEC = 11; // logo speed, in grid cells per second
-const MAX_TRAVEL_SEC = 45; // busy years get a faster logo instead of a very long loop
-const EMPTY_HOLD_SEC = 0.9; // grid stays empty after the logo leaves...
-const REFILL_SEC = 0.9; // ...then fades back in before the loop restarts
-const SHOW_COUNT = false; // true adds "N contributions in the last year" under the grid
+const HEIGHT = 210; // canvas height: the 7-row grid sits in the middle, the logo needs more room
+const LOGO_PITCH = 7; // spacing of the logo's pixels, in px (cells shrink to fit)
+
+// Timeline, in seconds.
+const HOLD_GRID = 1.6; // the real graph is shown first
+const FLY = 1.2; // each cell's flight
+const RIPPLE = 0.9; // the last week leaves this much after the first one
+const HOLD_LOGO = 2.6; // the logo holds (after the last cell lands)
+const REST = 0.8; // the graph rests before the loop restarts
+const SHOW_COUNT = false; // true adds "N contributions in the last year" under the canvas
 
 const THEMES = {
   light: {
     file: 'contribution-logo.svg',
     levels: ['#ebedf0', '#9be9a8', '#40c463', '#30a14e', '#216e39'],
     logo: '#3d7bff',
-    halo: '#ffffff',
     text: '#57606a',
   },
   dark: {
     file: 'contribution-logo-dark.svg',
     levels: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'],
     logo: '#9b7bff',
-    halo: '#0d1117',
     text: '#8b949e',
   },
 };
@@ -97,145 +103,227 @@ function demoCalendar() {
   return { cells, weeks: 53, total: cells.reduce((s, c) => s + c.level * 2, 0) };
 }
 
-// Walks the logo through every contribution cell, one grid step at a time,
-// always heading for the nearest uneaten cell (sideways first, then up/down).
-// Any uneaten cell it crosses on the way is eaten too.
-function planRoute(cells, weeks) {
-  const key = (x, y) => `${x},${y}`;
-  const remaining = new Map(cells.filter((c) => c.level > 0).map((c) => [key(c.x, c.y), c]));
-  const eatenAt = new Map(); // cell key -> step index
-  const start = { x: -2, y: 3 };
-  const pts = [start];
-  let pos = start;
-
-  const stepTo = (x, y) => {
-    pos = { x, y };
-    pts.push(pos);
-    const k = key(x, y);
-    if (remaining.has(k)) {
-      eatenAt.set(k, pts.length - 1);
-      remaining.delete(k);
-    }
+// Turns SVG path data into polygons (curves and arcs flattened), enough to
+// test which pixels of a coarse grid fall inside the logo.
+function pathToPolygons(d) {
+  const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? [];
+  const polys = [];
+  let poly = null;
+  let i = 0;
+  let cmd = '';
+  let x = 0;
+  let y = 0;
+  let sx = 0;
+  let sy = 0;
+  let cx2 = 0; // last control point, for S/T
+  let cy2 = 0;
+  const num = () => parseFloat(tokens[i++]);
+  const lineTo = (nx, ny) => {
+    x = nx;
+    y = ny;
+    poly.push([x, y]);
   };
-  const walkTo = (tx, ty) => {
-    while (pos.x !== tx) stepTo(pos.x + Math.sign(tx - pos.x), pos.y);
-    while (pos.y !== ty) stepTo(pos.x, pos.y + Math.sign(ty - pos.y));
-  };
-
-  while (remaining.size) {
-    let best = null;
-    let bestD = Infinity;
-    for (const c of remaining.values()) {
-      const d = Math.abs(c.x - pos.x) + Math.abs(c.y - pos.y) + c.x * 1e-3; // tie-break: leftmost
-      if (d < bestD) [best, bestD] = [c, d];
+  const cubic = (x1, y1, x2, y2, nx, ny) => {
+    const [x0, y0] = [x, y];
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 8;
+      const u = 1 - t;
+      poly.push([
+        u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * nx,
+        u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * ny,
+      ]);
     }
-    walkTo(best.x, best.y);
+    [x, y, cx2, cy2] = [nx, ny, x2, y2];
+  };
+  while (i < tokens.length) {
+    if (/[a-zA-Z]/.test(tokens[i])) cmd = tokens[i++];
+    const rel = cmd === cmd.toLowerCase();
+    const ox = rel ? x : 0;
+    const oy = rel ? y : 0;
+    const prev = cmd;
+    switch (cmd.toUpperCase()) {
+      case 'M':
+        poly = [];
+        polys.push(poly);
+        lineTo(ox + num(), oy + num());
+        [sx, sy] = [x, y];
+        cmd = rel ? 'l' : 'L'; // extra pairs after M are lines
+        break;
+      case 'L':
+        lineTo(ox + num(), oy + num());
+        break;
+      case 'H':
+        lineTo(ox + num(), y);
+        break;
+      case 'V':
+        lineTo(x, oy + num());
+        break;
+      case 'C': {
+        const a = [num(), num(), num(), num(), num(), num()];
+        cubic(ox + a[0], oy + a[1], ox + a[2], oy + a[3], ox + a[4], oy + a[5]);
+        break;
+      }
+      case 'S': {
+        const a = [num(), num(), num(), num()];
+        cubic(2 * x - cx2, 2 * y - cy2, ox + a[0], oy + a[1], ox + a[2], oy + a[3]);
+        break;
+      }
+      case 'Q':
+      case 'T': {
+        const [qx, qy] =
+          cmd.toUpperCase() === 'Q' ? [ox + num(), oy + num()] : [2 * x - cx2, 2 * y - cy2];
+        const [nx, ny] = [ox + num(), oy + num()];
+        cubic(x + (2 / 3) * (qx - x), y + (2 / 3) * (qy - y), nx + (2 / 3) * (qx - nx), ny + (2 / 3) * (qy - ny), nx, ny);
+        [cx2, cy2] = [qx, qy];
+        break;
+      }
+      case 'A': // the logo's arcs are tiny rounded corners: a straight line is close enough
+        i += 5;
+        lineTo(ox + num(), oy + num());
+        break;
+      case 'Z':
+        if (poly) poly.push([sx, sy]);
+        [x, y] = [sx, sy];
+        break;
+      default:
+        throw new Error(`Unsupported path command "${cmd}" in the logo`);
+    }
+    if (!'CcSsQqTt'.includes(prev)) [cx2, cy2] = [x, y];
   }
-  walkTo(weeks + 2, pos.y); // leave the grid on the right
-  return { pts, eatenAt };
+  return polys;
+}
+
+// Even-odd rule, so holes in the logo stay holes.
+function inside(polys, px, py) {
+  let hit = false;
+  for (const poly of polys) {
+    for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+      const [xa, ya] = poly[a];
+      const [xb, yb] = poly[b];
+      if (ya > py !== yb > py && px < ((xb - xa) * (py - ya)) / (yb - ya) + xa) hit = !hit;
+    }
+  }
+  return hit;
+}
+
+// The logo as a grid of `cols` pixels across: a pixel is on when most of it is inside.
+function traceLogo(logo, cols) {
+  const [vx, vy, vw, vh] = logo.viewBox.split(/[\s,]+/).map(Number);
+  const size = vw / cols;
+  const rows = Math.round(vh / size);
+  const pixels = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      let hits = 0;
+      for (const [fx, fy] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75], [0.5, 0.5]]) {
+        if (inside(logo.polys, vx + (col + fx) * size, vy + (row + fy) * size)) hits++;
+      }
+      if (hits >= 3) pixels.push({ col, row });
+    }
+  }
+  return { cols, rows, pixels };
+}
+
+// Picks the sharpest logo that the year's days can fill, and which day goes where.
+// Days keep their order (week by week) as they map onto the logo column by column,
+// so the whole grid streams into the logo instead of scrambling.
+function planMorph({ cells }, logo) {
+  let shape = null;
+  for (let cols = 12; cols <= 80; cols++) {
+    const s = traceLogo(logo, cols);
+    if (s.pixels.length > cells.length) break;
+    shape = s;
+  }
+  if (!shape) throw new Error('The year has too few days to draw the logo');
+
+  // Days left over once every logo pixel has one: drop quiet days first, spread evenly.
+  let extra = cells.length - shape.pixels.length;
+  const quiet = cells.filter((c) => c.level === 0);
+  const pool = quiet.length >= extra ? quiet : cells;
+  const dropped = new Set();
+  for (let k = 0; k < extra; k++) dropped.add(pool[Math.floor(((k + 0.5) * pool.length) / extra)]);
+
+  const order = [...shape.pixels].sort((a, b) => a.col - b.col || a.row - b.row);
+  const target = new Map();
+  let p = 0;
+  for (const c of cells) if (!dropped.has(c)) target.set(c, order[p++]);
+  return { shape, target };
 }
 
 async function loadLogo(file) {
   const svg = await readFile(file, 'utf8');
   const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1];
   if (!viewBox) throw new Error(`${file} has no viewBox`);
-  const inner = svg
-    .replace(/^[\s\S]*?<svg[^>]*>/, '')
-    .replace(/<\/svg>\s*$/, '')
-    .replace(/<title>[\s\S]*?<\/title>/g, '')
-    .replace(/\s(id|data-name)="[^"]*"/g, '')
-    .trim();
-  return { viewBox, inner };
+  const paths = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
+  if (!paths.length) throw new Error(`${file} has no <path> to trace`);
+  return { viewBox, polys: paths.flatMap(pathToPolygons) };
 }
 
-const pct = (n) => `${+n.toFixed(3)}%`;
+const pct = (sec, dur) => `${+((sec / dur) * 100).toFixed(3)}%`;
+const px = (n) => `${+n.toFixed(2)}px`;
+const EASE = 'cubic-bezier(.7,0,.25,1)';
 
-function render({ cells, weeks, total }, route, logo, theme) {
-  const { pts, eatenAt } = route;
-  const steps = pts.length - 1;
-  const sps = Math.max(STEPS_PER_SEC, steps / MAX_TRAVEL_SEC);
-  const travel = steps / sps;
-  const dur = travel + EMPTY_HOLD_SEC + REFILL_SEC;
-  const at = (step) => ((step / sps) / dur) * 100;
-  const refillStart = ((travel + EMPTY_HOLD_SEC) / dur) * 100;
-
+function render({ cells, weeks, total }, { shape, target }, theme) {
   const width = PAD * 2 + weeks * STEP - GAP;
-  const gridBottom = PAD + 7 * STEP - GAP;
-  const height = SHOW_COUNT ? gridBottom + 26 : gridBottom + PAD;
-  const cx = (x) => PAD + x * STEP + CELL / 2;
-  const cy = (y) => PAD + y * STEP + CELL / 2;
-  const empty = theme.levels[0];
+  const height = SHOW_COUNT ? HEIGHT + 12 : HEIGHT;
+  const gridTop = (HEIGHT - (7 * STEP - GAP)) / 2;
+  const logoW = shape.cols * LOGO_PITCH;
+  const logoH = shape.rows * LOGO_PITCH;
+  const logoLeft = (width - logoW) / 2;
+  const logoTop = (HEIGHT - logoH) / 2;
+  const scale = (LOGO_PITCH - 1.5) / CELL; // logo pixels keep a small gap
 
-  // Logo keyframes: only the corners of the route are needed, motion between them is linear.
-  const corners = pts
-    .map((p, i) => ({ p, i }))
-    .filter(({ p, i }) => {
-      if (i === 0 || i === pts.length - 1) return true;
-      const a = pts[i - 1];
-      const b = pts[i + 1];
-      return p.x - a.x !== b.x - p.x || p.y - a.y !== b.y - p.y;
-    });
-  const move = corners
-    .map(({ p, i }) => `${pct(at(i))}{transform:translate(${cx(p.x)}px,${cy(p.y)}px)}`)
-    .join('');
-  const last = pts[pts.length - 1];
+  const flyOutEnd = HOLD_GRID + RIPPLE + FLY;
+  const flyBackStart = flyOutEnd + HOLD_LOGO;
+  const dur = flyBackStart + RIPPLE + FLY + REST;
+  const at = (s) => pct(s, dur);
 
   const css = [];
   const rects = [];
-  let n = 0;
-  for (const c of cells) {
-    const x = PAD + c.x * STEP;
-    const y = PAD + c.y * STEP;
+  cells.forEach((c, n) => {
+    const gx = PAD + c.x * STEP;
+    const gy = gridTop + c.y * STEP;
     const color = theme.levels[c.level];
-    const step = eatenAt.get(`${c.x},${c.y}`);
-    if (step === undefined) {
-      rects.push(`<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="2" fill="${color}"/>`);
-      continue;
-    }
-    const t = at(step);
-    const gone = Math.min(t + 0.4, refillStart - 0.01);
+    const delay = (c.x / Math.max(1, weeks - 1)) * RIPPLE;
+    const leave = HOLD_GRID + delay;
+    const back = flyBackStart + delay;
+    const home = `transform:translate(${px(gx)},${px(gy)}) scale(1);fill:${color}`;
+    const dest = target.get(c);
+    const away = dest
+      ? `transform:translate(${px(logoLeft + dest.col * LOGO_PITCH)},${px(logoTop + dest.row * LOGO_PITCH)}) scale(${+scale.toFixed(4)});fill:${c.level ? color : theme.logo}`
+      : `transform:translate(${px(gx + CELL / 2)},${px(gy + CELL / 2)}) scale(0);fill:${color}`; // spare day: shrinks away
     css.push(
-      `@keyframes e${n}{0%,${pct(t)}{fill:${color}}${pct(gone)},${pct(refillStart)}{fill:${empty}}100%{fill:${color}}}`,
+      `@keyframes m${n}{0%,${at(leave)}{${home};animation-timing-function:${EASE}}` +
+        `${at(leave + FLY)},${at(back)}{${away};animation-timing-function:${EASE}}` +
+        `${at(back + FLY)},100%{${home}}}`,
     );
     rects.push(
-      `<rect class="c" style="animation-name:e${n}" x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="2" fill="${color}"/>`,
+      `<rect class="c" style="animation-name:m${n}" width="${CELL}" height="${CELL}" rx="2" transform="translate(${gx} ${gy})" fill="${color}"/>`,
     );
-    n++;
-  }
+  });
 
-  const label = SHOW_COUNT
-    ? `${total.toLocaleString('en-US')} contributions in the last year`
-    : 'contribution graph';
+  const label = `${total.toLocaleString('en-US')} contributions in the last year`;
   const text = SHOW_COUNT
-    ? `<text x="${PAD}" y="${gridBottom + 18}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="${theme.text}">${label}</text>\n`
+    ? `<text x="${PAD}" y="${HEIGHT + 4}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="${theme.text}">${label}</text>\n`
     : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${user}'s ${label}">
-<title>${user}'s ${label}</title>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${user}'s contribution graph, assembling into a logo">
+<title>${user}'s contribution graph: ${label}</title>
 <style>
-.c{animation-duration:${dur.toFixed(2)}s;animation-timing-function:linear;animation-iteration-count:infinite}
-.logo{animation:move ${dur.toFixed(2)}s linear infinite}
-.chomp{animation:chomp .36s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
-@keyframes move{${move}100%{transform:translate(${cx(last.x)}px,${cy(last.y)}px)}}
-@keyframes chomp{from{transform:scale(1)}to{transform:scale(.82)}}
+.c{animation-duration:${dur.toFixed(2)}s;animation-iteration-count:infinite;animation-fill-mode:both}
 ${css.join('\n')}
-@media (prefers-reduced-motion:reduce){.c,.logo,.chomp{animation:none}}
+@media (prefers-reduced-motion:reduce){.c{animation:none}}
 </style>
-<defs><symbol id="logo" viewBox="${logo.viewBox}">${logo.inner}</symbol></defs>
 ${rects.join('\n')}
-<g class="logo" transform="translate(-40 -40)">
-<circle r="${LOGO / 2 + 1.5}" fill="${theme.halo}" opacity=".85"/>
-<g class="chomp"><use href="#logo" xlink:href="#logo" x="${-LOGO / 2}" y="${-LOGO / 2}" width="${LOGO}" height="${LOGO}" fill="${theme.logo}"/></g>
-</g>
 ${text}</svg>
 `;
 }
 
 const data = demo ? demoCalendar() : await fetchCalendar(user);
-const route = planRoute(data.cells, data.weeks);
 const logo = await loadLogo(logoFile);
+const plan = planMorph(data, logo);
 await mkdir(outDir, { recursive: true });
 for (const theme of Object.values(THEMES)) {
   const file = path.join(outDir, theme.file);
-  await writeFile(file, render(data, route, logo, theme));
+  await writeFile(file, render(data, plan, theme));
   console.log(`wrote ${file}`);
 }

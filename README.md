@@ -91,6 +91,6 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rkingbon/rkingbon/output/contribution-logo-dark.svg" />
-    <img alt="My logo eating my GitHub contribution graph" src="https://raw.githubusercontent.com/rkingbon/rkingbon/output/contribution-logo.svg" />
+    <img alt="My GitHub contribution graph assembling into my logo" src="https://raw.githubusercontent.com/rkingbon/rkingbon/output/contribution-logo.svg" />
   </picture>
 </p>
