@@ -28,6 +28,7 @@ const STEPS_PER_SEC = 11; // logo speed, in grid cells per second
 const MAX_TRAVEL_SEC = 45; // busy years get a faster logo instead of a very long loop
 const EMPTY_HOLD_SEC = 0.9; // grid stays empty after the logo leaves...
 const REFILL_SEC = 0.9; // ...then fades back in before the loop restarts
+const SHOW_COUNT = false; // true adds "N contributions in the last year" under the grid
 
 const THEMES = {
   light: {
@@ -160,7 +161,7 @@ function render({ cells, weeks, total }, route, logo, theme) {
 
   const width = PAD * 2 + weeks * STEP - GAP;
   const gridBottom = PAD + 7 * STEP - GAP;
-  const height = gridBottom + 26;
+  const height = SHOW_COUNT ? gridBottom + 26 : gridBottom + PAD;
   const cx = (x) => PAD + x * STEP + CELL / 2;
   const cy = (y) => PAD + y * STEP + CELL / 2;
   const empty = theme.levels[0];
@@ -202,9 +203,14 @@ function render({ cells, weeks, total }, route, logo, theme) {
     n++;
   }
 
-  const label = `${total.toLocaleString('en-US')} contributions in the last year`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${user}'s contribution graph: ${label}">
-<title>${user}: ${label}</title>
+  const label = SHOW_COUNT
+    ? `${total.toLocaleString('en-US')} contributions in the last year`
+    : 'contribution graph';
+  const text = SHOW_COUNT
+    ? `<text x="${PAD}" y="${gridBottom + 18}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="${theme.text}">${label}</text>\n`
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${user}'s ${label}">
+<title>${user}'s ${label}</title>
 <style>
 .c{animation-duration:${dur.toFixed(2)}s;animation-timing-function:linear;animation-iteration-count:infinite}
 .logo{animation:move ${dur.toFixed(2)}s linear infinite}
@@ -220,8 +226,7 @@ ${rects.join('\n')}
 <circle r="${LOGO / 2 + 1.5}" fill="${theme.halo}" opacity=".85"/>
 <g class="chomp"><use href="#logo" xlink:href="#logo" x="${-LOGO / 2}" y="${-LOGO / 2}" width="${LOGO}" height="${LOGO}" fill="${theme.logo}"/></g>
 </g>
-<text x="${PAD}" y="${gridBottom + 18}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="${theme.text}">${label}</text>
-</svg>
+${text}</svg>
 `;
 }
 
