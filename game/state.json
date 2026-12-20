@@ -1,6 +1,6 @@
 {
   "round": 1,
-  "digs": 2,
+  "digs": 3,
   "revealed": {
     "0": 0,
     "1": 0,
@@ -50,13 +50,14 @@
     "58": 1,
     "59": 0,
     "60": 0,
-    "61": 1
+    "61": 1,
+    "62": 2
   },
   "finders": {},
   "winners": [],
   "last": {
     "user": "rkingbon",
-    "cell": "A8",
+    "cell": "G8",
     "round": 1
   },
   "crowns": [

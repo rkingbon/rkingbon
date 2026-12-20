@@ -98,7 +98,7 @@
 
 <div align="center">
 
-**Round 1** · 👑 0 / 8 found · 2 digs
+**Round 1** · 👑 0 / 8 found · 3 digs
 
 | | A | B | C | D | E | F | G | H |
 |:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -109,9 +109,9 @@
 | **5** | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CA5&body=Press%20Create%20to%20dig%20A5.%20Keep%20the%20title%20as%20it%20is. "Dig A5") | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CB5&body=Press%20Create%20to%20dig%20B5.%20Keep%20the%20title%20as%20it%20is. "Dig B5") | 2️⃣ | ⬛ | ⬛ | ⬛ | ⬛ | ⬛ |
 | **6** | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CA6&body=Press%20Create%20to%20dig%20A6.%20Keep%20the%20title%20as%20it%20is. "Dig A6") | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CB6&body=Press%20Create%20to%20dig%20B6.%20Keep%20the%20title%20as%20it%20is. "Dig B6") | 3️⃣ | ⬛ | ⬛ | 1️⃣ | 1️⃣ | 1️⃣ |
 | **7** | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CA7&body=Press%20Create%20to%20dig%20A7.%20Keep%20the%20title%20as%20it%20is. "Dig A7") | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CB7&body=Press%20Create%20to%20dig%20B7.%20Keep%20the%20title%20as%20it%20is. "Dig B7") | 2️⃣ | ⬛ | ⬛ | 1️⃣ | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CG7&body=Press%20Create%20to%20dig%20G7.%20Keep%20the%20title%20as%20it%20is. "Dig G7") | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CH7&body=Press%20Create%20to%20dig%20H7.%20Keep%20the%20title%20as%20it%20is. "Dig H7") |
-| **8** | 1️⃣ | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CB8&body=Press%20Create%20to%20dig%20B8.%20Keep%20the%20title%20as%20it%20is. "Dig B8") | 1️⃣ | ⬛ | ⬛ | 1️⃣ | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CG8&body=Press%20Create%20to%20dig%20G8.%20Keep%20the%20title%20as%20it%20is. "Dig G8") | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CH8&body=Press%20Create%20to%20dig%20H8.%20Keep%20the%20title%20as%20it%20is. "Dig H8") |
+| **8** | 1️⃣ | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CB8&body=Press%20Create%20to%20dig%20B8.%20Keep%20the%20title%20as%20it%20is. "Dig B8") | 1️⃣ | ⬛ | ⬛ | 1️⃣ | 2️⃣ | [🟩](https://github.com/rkingbon/rkingbon/issues/new?title=crown-hunt%7Cdig%7CH8&body=Press%20Create%20to%20dig%20H8.%20Keep%20the%20title%20as%20it%20is. "Dig H8") |
 
-Last dig: **A8** by [rkingbon](https://github.com/rkingbon)
+Last dig: **G8** by [rkingbon](https://github.com/rkingbon)
 
 🏆 **Royal finders:** nobody yet
 
