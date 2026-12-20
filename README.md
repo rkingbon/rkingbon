@@ -90,7 +90,7 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rkingbon/rkingbon/output/contribution-logo-dark.svg" />
-    <img alt="My GitHub contribution graph assembling into my logo" src="https://raw.githubusercontent.com/rkingbon/rkingbon/output/contribution-logo.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rkingbon/rkingbon/output/contribution-logo-dark.svg?v=2" />
+    <img alt="My GitHub contribution graph assembling into my logo" src="https://raw.githubusercontent.com/rkingbon/rkingbon/output/contribution-logo.svg?v=2" />
   </picture>
 </p>
