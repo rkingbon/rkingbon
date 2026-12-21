@@ -1,8 +1,14 @@
 {
   "round": 1,
-  "digs": 0,
-  "revealed": {},
+  "digs": 1,
+  "revealed": {
+    "59": 1
+  },
   "finders": {},
   "winners": [],
-  "last": null
+  "last": {
+    "user": "GeloDevDesign",
+    "cell": "D8",
+    "round": 1
+  }
 }
